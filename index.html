@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Granja Runner</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#87CEEB;font-family:Arial,sans-serif;overflow:hidden}
+#gameWrap{width:100vw;height:100vh;max-width:480px;margin:0 auto;position:relative;background:linear-gradient(#7ec8ff 0%, #b8e986 55%, #7ec850 55%, #5aa83a 100%);overflow:hidden}
+#topBar{position:absolute;top:0;left:0;right:0;padding:10px;display:flex;justify-content:space-between;z-index:10;color:#fff;text-shadow:1px 1px 2px #000;font-weight:bold}
+.pill{background:rgba(0,0,0,.45);padding:6px 12px;border-radius:20px;font-size:14px}
+#score{font-size:22px}
+canvas{width:100%;height:100%;display:block}
+#menu,#over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.55);z-index:20;text-align:center;color:#fff;padding:20px}
+#over{display:none}
+h1{font-size:38px;line-height:1;margin-bottom:6px}
+p{margin:8px 0;font-size:15px}
+button{border:0;border-radius:16px;padding:14px 22px;font-size:17px;font-weight:bold;margin:6px;cursor:pointer;width:92%;max-width:320px}
+.play{background:#ffcc00;color:#333}
+.ad{background:#7c3aed;color:#fff}
+.small{font-size:12px;opacity:.85}
+#hint{position:absolute;bottom:18px;left:0;right:0;text-align:center;color:#fff;font-weight:bold;text-shadow:1px 1px 2px #000;z-index:10;font-size:13px}
+</style>
+</head>
+<body>
+<div id="gameWrap">
+<div id="topBar"><div class="pill">🌽 <span id="coins">0</span></div><div class="pill" id="score">0 m</div><div class="pill">🏆 <span id="best">0</span></div></div>
+<canvas id="c"></canvas>
+<div id="hint">👆 TOCA para SALTAR • 👇 DESLIZA ABAJO para AGACHARTE</div>
+<div id="menu"><h1>🧑‍🌾<br>GRANJA RUNNER</h1><p>¡El zorro se robó la cosecha!<br>Corre y recupera todo 🦊</p><p>🐔 Personaje: <b>Granjero Beto</b></p><button class="play" onclick="startGame()">▶ JUGAR</button><p class="small">Toca para saltar • Desliza abajo para agacharte<br>Recoge 🌽 y esquiva 🪵</p></div>
+<div id="over"><h1>😵 ¡CHOCASTE!</h1><p id="finalTxt"></p><button class="ad" id="adBtn" onclick="watchAdContinue()">📺 VER ANUNCIO PARA SEGUIR +1 VIDA</button><button class="ad" onclick="watchAdDouble()">📺 VER ANUNCIO PARA DUPLICAR MONEDAS x2</button><button class="play" onclick="startGame()">🔁 JUGAR OTRA VEZ</button><p class="small" id="adMsg"></p></div>
+</div>
+<script>
+let tg=window.Telegram?.WebApp; if(tg){tg.ready(); tg.expand();}
+let canvas=document.getElementById('c'), ctx=canvas.getContext('2d');
+let W,H,player,obstacles,coinsArr,speed,distance,coinCount,best,running,frame,groundY,canRevive,doubled;
+function resize(){W=canvas.parentElement.clientWidth;H=canvas.parentElement.clientHeight;canvas.width=W;canvas.height=H;groundY=H*0.78;}
+window.addEventListener('resize',resize);resize();
+best=parseInt(localStorage.getItem('granja_best')||'0');document.getElementById('best').innerText=best;
+function startGame(){document.getElementById('menu').style.display='none';document.getElementById('over').style.display='none';document.getElementById('adMsg').innerText='';player={x:70,y:groundY-48,w:44,h:48,vy:0,jumping:false,duck:false,duckT:0};obstacles=[];coinsArr=[];speed=5;distance=0;coinCount=0;running=true;frame=0;canRevive=true;doubled=false;document.getElementById('coins').innerText='0';requestAnimationFrame(loop);}
+function loop(){if(!running)return;frame++;distance+=speed*0.12;speed=Math.min(11,5+distance/1200);player.vy+=0.7;player.y+=player.vy;if(player.y>=groundY-48){player.y=groundY-48;player.vy=0;player.jumping=false;}if(player.duck){player.duckT--;if(player.duckT<=0)player.duck=false;}if(frame%70===0){let type=Math.random()>0.5?'fence':'log';obstacles.push({x:W+20,y:type==='fence'?groundY-38:groundY-18,w:34,h:type==='fence'?38:18,type});}if(frame%45===0){coinsArr.push({x:W+20,y:groundY-70-Math.random()*70,r:14,taken:false});}obstacles.forEach(o=>o.x-=speed);coinsArr.forEach(c=>c.x-=speed);obstacles=obstacles.filter(o=>o.x>-50);coinsArr=coinsArr.filter(c=>c.x>-30);let pBox={x:player.x+6,y:player.duck?player.y+20:player.y,w:32,h:player.duck?28:48};for(let o of obstacles){if(pBox.x<o.x+o.w&&pBox.x+pBox.w>o.x&&pBox.y<o.y+o.h&&pBox.y+pBox.h>o.y){gameOver();return;}}coinsArr.forEach(c=>{if(!c.taken&&Math.abs(c.x-(player.x+22))<30&&Math.abs(c.y-(player.y+24))<34){c.taken=true;coinCount++;document.getElementById('coins').innerText=coinCount;}});draw();document.getElementById('score').innerText=Math.floor(distance)+' m';requestAnimationFrame(loop);}
+function draw(){ctx.clearRect(0,0,W,H);ctx.font='34px Arial';ctx.fillText('☀️',W-70,60);ctx.fillText('☁️',(W-frame*0.3%(W+100)+W)%(W+100)-50,70);ctx.fillText('🌽',(W-frame*0.5%(W+200)+W)%(W+200)-80,groundY+55);ctx.fillText('🏠',W-90,groundY-30);ctx.fillStyle='#8a5a2b';ctx.fillRect(0,groundY,W,H-groundY);ctx.fillStyle='#5aa83a';ctx.fillRect(0,groundY,W,10);ctx.font='26px Arial';coinsArr.forEach(c=>{if(!c.taken)ctx.fillText('🌽',c.x-13,c.y+10);});obstacles.forEach(o=>{ctx.fillText(o.type==='fence'?'🪵':'🪨',o.x-4,o.y+o.h);});ctx.font=player.duck?'32px Arial':'46px Arial';ctx.fillText(player.duck?'🧎':'🧑‍🌾',player.x,player.y+(player.duck?32:44));}
+function gameOver(){running=false;let d=Math.floor(distance);if(d>best){best=d;localStorage.setItem('granja_best',best);document.getElementById('best').innerText=best;}document.getElementById('finalTxt').innerHTML=`Corriste <b>${d} m</b><br>Recogiste <b>${coinCount} 🌽</b><br>Récord: <b>${best} m</b>`;document.getElementById('adBtn').style.display=canRevive?'block':'none';document.getElementById('over').style.display='flex';}
+function watchAdContinue(){document.getElementById('adMsg').innerText='⏳ Cargando anuncio...';setTimeout(()=>{document.getElementById('adMsg').innerText='✅ ¡Anuncio visto! Sigues corriendo...';canRevive=false;obstacles=[];running=true;document.getElementById('over').style.display='none';requestAnimationFrame(loop);},1800);}
+function watchAdDouble(){if(doubled)return;document.getElementById('adMsg').innerText='⏳ Cargando anuncio para duplicar...';setTimeout(()=>{coinCount*=2;doubled=true;document.getElementById('coins').innerText=coinCount;document.getElementById('finalTxt').innerHTML+=`<br>🎉 ¡Monedas duplicadas! Ahora tienes <b>${coinCount} 🌽</b>`;document.getElementById('adMsg').innerText='✅ ¡Duplicado! Ya tienes el doble.';},1800);}
+let startY=0;
+canvas.addEventListener('touchstart',e=>{startY=e.touches[0].clientY;if(running&&!player.jumping){player.vy=-13;player.jumping=true;}});
+canvas.addEventListener('touchmove',e=>{let dy=e.touches[0].clientY-startY;if(dy>45&&running){player.duck=true;player.duckT=18;}});
+document.addEventListener('keydown',e=>{if(e.code==='Space'||e.code==='ArrowUp'){if(running&&!player.jumping){player.vy=-13;player.jumping=true;}}if(e.code==='ArrowDown'){player.duck=true;player.duckT=18;}});
+canvas.addEventListener('mousedown',()=>{if(running&&!player.jumping){player.vy=-13;player.jumping=true;}});
+</script>
+</body>
+  </html>
